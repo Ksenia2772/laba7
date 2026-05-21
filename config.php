@@ -5,10 +5,10 @@ $db_pass = '8381502';
 $db_name = 'u82194';
 
 // Настройки безопасности
-define('DEBUG_MODE', false); // Включить false на продакшене
+define('DEBUG_MODE', false);
 define('LOG_FILE', __DIR__ . '/logs/error.log');
 define('UPLOAD_DIR', __DIR__ . '/uploads/');
-define('MAX_FILE_SIZE', 5 * 1024 * 1024); // 5 MB
+define('MAX_FILE_SIZE', 5 * 1024 * 1024);
 define('ALLOWED_EXTENSIONS', ['jpg', 'jpeg', 'png', 'gif', 'pdf']);
 
 // Создание директории для логов
@@ -30,7 +30,7 @@ try {
     $pdo = new PDO("mysql:host=$db_host;dbname=$db_name;charset=utf8mb4", $db_user, $db_pass);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
-    $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, false); // Доп. защита от SQL инъекций
+    $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, false);
 } catch (PDOException $e) {
     logError('Database connection error', ['message' => $e->getMessage()]);
     if (DEBUG_MODE) {
@@ -45,10 +45,15 @@ function h($string) {
     return htmlspecialchars($string ?? '', ENT_QUOTES, 'UTF-8');
 }
 
-// CSRF защита
-session_start();
+// CSRF защита - с проверкой активной сессии
+function initSession() {
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+}
 
 function generateCsrfToken() {
+    initSession();
     if (empty($_SESSION['csrf_token'])) {
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     }
@@ -56,6 +61,7 @@ function generateCsrfToken() {
 }
 
 function verifyCsrfToken($token) {
+    initSession();
     if (!isset($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
         return false;
     }
@@ -142,7 +148,6 @@ function checkAdminAuth($pdo, $login, $password) {
 function uploadFile($file, $allowedExtensions = ALLOWED_EXTENSIONS, $maxSize = MAX_FILE_SIZE) {
     $errors = [];
     
-    // Проверка на ошибки загрузки
     if ($file['error'] !== UPLOAD_ERR_OK) {
         switch ($file['error']) {
             case UPLOAD_ERR_INI_SIZE:
@@ -155,18 +160,15 @@ function uploadFile($file, $allowedExtensions = ALLOWED_EXTENSIONS, $maxSize = M
         return ['success' => false, 'errors' => $errors];
     }
     
-    // Проверка размера
     if ($file['size'] > $maxSize) {
         $errors[] = "Файл слишком большой. Максимальный размер: " . ($maxSize / 1024 / 1024) . " MB";
     }
     
-    // Проверка типа файла
     $extension = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
     if (!in_array($extension, $allowedExtensions)) {
         $errors[] = "Недопустимый тип файла. Разрешены: " . implode(', ', $allowedExtensions);
     }
     
-    // Проверка MIME-типа (дополнительная защита)
     $finfo = finfo_open(FILEINFO_MIME_TYPE);
     $mimeType = finfo_file($finfo, $file['tmp_name']);
     finfo_close($finfo);
@@ -187,7 +189,6 @@ function uploadFile($file, $allowedExtensions = ALLOWED_EXTENSIONS, $maxSize = M
         return ['success' => false, 'errors' => $errors];
     }
     
-    // Создание безопасного имени файла
     $safeName = bin2hex(random_bytes(16)) . '.' . $extension;
     $uploadPath = UPLOAD_DIR . $safeName;
     
