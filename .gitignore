@@ -1,0 +1,25 @@
+# Логи
+/logs/*.log
+/logs/*.error
+
+# Загрузки
+/uploads/*
+
+# Конфигурация
+config.local.php
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Composer
+vendor/
+composer.lock
+
+# Резервные копии
+*.bak
+*.backup

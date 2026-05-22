@@ -1,0 +1,38 @@
+# Защита от доступа к скрытым файлам
+RedirectMatch 403 /\..*$
+
+# Защита от доступа к файлам логов и конфигурации
+<FilesMatch "\.(log|ini|sql|bak|sh|sql)$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# Защита от выполнения PHP в uploads директории
+<Directory "uploads">
+    php_flag engine off
+    <FilesMatch "\.(php|php5|phtml|pl|py|jsp|asp|htm|html|shtml|sh|cgi)$">
+        Order allow,deny
+        Deny from all
+    </FilesMatch>
+</Directory>
+
+# Защита от directory listing
+Options -Indexes
+
+# XSS защита заголовков
+<IfModule mod_headers.c>
+    Header set X-XSS-Protection "1; mode=block"
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "DENY"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+    Header set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'"
+</IfModule>
+
+# Защита от SQL инъекций через URL
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{QUERY_STRING} [\\;\\'\\"\\*\\<\\>\\%\\$] [NC,OR]
+    RewriteCond %{QUERY_STRING} union.*select [NC,OR]
+    RewriteCond %{QUERY_STRING} select.*from [NC]
+    RewriteRule ^.*$ - [F,L]
+</IfModule>S
